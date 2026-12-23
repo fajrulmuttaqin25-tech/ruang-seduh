@@ -649,6 +649,7 @@ def update_payment_status(order_id):
 
 _db_initialized = False
 
+
 def ensure_db_initialized():
     global _db_initialized
     if _db_initialized:
