@@ -263,10 +263,7 @@
           <button type="submit" ${state.authLoading ? 'disabled' : ''} class="w-full bg-terracotta text-white py-3 rounded-xl text-sm font-semibold disabled:opacity-60">
             ${state.authLoading ? 'Memproses...' : (state.authMode === 'login' ? 'Masuk' : 'Buat Akun')}
           </button>
-          <div class="text-xs text-stone-500 space-y-1 pt-1">
-            <p>Akun demo customer: <strong>budi@example.com</strong> / <strong>user123</strong></p>
-            <p>Akun demo kasir: <strong>kasir@ruangseduh.id</strong> / <strong>admin123</strong></p>
-          </div>
+          
         </form>
       `;
     }
