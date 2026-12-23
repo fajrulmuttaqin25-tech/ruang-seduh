@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ruang Seduh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bgwarm: '#FAF9F6',
+            forest: '#1E3A2F',
+            terracotta: '#B85D3B',
+            ink: '#1F2937',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @media print {
+      body { background: #fff !important; }
+      header, nav, #cart-bar, #customize-modal, #checkout-modal, .no-print { display: none !important; }
+      #receipt-modal { position: static !important; background: transparent !important; display: block !important; }
+      #receipt-card { box-shadow: none !important; border: 1px solid #d6d3d1 !important; border-radius: 12px !important; }
+    }
+  </style>
+</head>
+<body class="bg-stone-200 text-ink antialiased">
+  <div class="max-w-md mx-auto min-h-screen bg-bgwarm flex flex-col relative shadow-xl">
+    <header id="app-header" class="hidden sticky top-0 z-20 bg-bgwarm/95 backdrop-blur border-b border-stone-200 px-5 py-4 flex items-center justify-between">
+      <div>
+        <p class="text-[11px] uppercase tracking-widest text-stone-500">Mobile Order</p>
+        <h1 class="text-lg font-semibold text-forest tracking-tight">Ruang Seduh</h1>
+      </div>
+      <div id="header-poin" class="text-xs font-medium bg-white border border-stone-200 px-3 py-1.5 rounded-full text-forest">
+        0 Poin
+      </div>
+    </header>
+
+    <main id="app-content" class="flex-1 px-5 py-5 pb-32 space-y-6 flex flex-col justify-center"></main>
+
+    <div id="cart-bar" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 w-full max-w-md px-5 z-30">
+      <button type="button" onclick="openCheckoutModal()" class="w-full bg-forest text-white rounded-2xl px-5 py-3.5 flex items-center justify-between shadow-lg">
+        <span id="cart-summary-text" class="text-sm font-medium">0 item</span>
+        <span class="text-sm font-semibold">Checkout</span>
+      </button>
+    </div>
+
+    <nav id="app-nav" class="hidden sticky bottom-0 z-20 bg-white border-t border-stone-200 grid grid-cols-4 text-xs">
+      <button type="button" data-tab="home" onclick="switchTab('home')" class="nav-btn py-3.5 font-medium text-forest border-t-2 border-forest">Beranda</button>
+      <button type="button" data-tab="menu" onclick="switchTab('menu')" class="nav-btn py-3.5 font-medium text-stone-400">Menu</button>
+      <button type="button" data-tab="orders" onclick="switchTab('orders')" class="nav-btn py-3.5 font-medium text-stone-400">Pesanan</button>
+      <button type="button" data-tab="account" onclick="switchTab('account')" class="nav-btn py-3.5 font-medium text-stone-400">Akun</button>
+    </nav>
+  </div>
+
+  <!-- Customize Modal -->
+  <div id="customize-modal" class="hidden fixed inset-0 z-40 bg-black/40 flex items-end justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-3xl p-6 space-y-4">
+      <div class="flex items-start justify-between">
+        <div>
+          <h3 id="modal-menu-name" class="text-lg font-semibold text-ink"></h3>
+          <p id="modal-menu-price" class="text-sm text-terracotta font-medium"></p>
+        </div>
+        <button type="button" onclick="closeCustomizeModal()" class="text-sm text-stone-500">Tutup</button>
+      </div>
+      <div class="space-y-2">
+        <label class="text-xs font-medium text-stone-600">Catatan (Suhu / Gula / Es)</label>
+        <input id="modal-note" type="text" placeholder="Contoh: Less sugar, Ice normal" class="w-full border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm" />
+      </div>
+      <div class="flex items-center justify-between pt-2">
+        <div class="flex items-center gap-3 border border-stone-300 rounded-xl px-3 py-1.5">
+          <button type="button" onclick="changeModalQty(-1)" class="px-2 font-semibold">-</button>
+          <span id="modal-qty" class="text-sm font-medium">1</span>
+          <button type="button" onclick="changeModalQty(1)" class="px-2 font-semibold">+</button>
+        </div>
+        <button type="button" onclick="confirmAddToCart()" class="bg-terracotta text-white px-6 py-3 rounded-xl text-sm font-semibold">Tambah ke Keranjang</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Checkout Modal -->
+  <div id="checkout-modal" class="hidden fixed inset-0 z-40 bg-black/40 flex items-end justify-center">
+    <div class="bg-white w-full max-w-md rounded-t-3xl p-6 space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-semibold text-ink">Ringkasan Pesanan</h3>
+        <button type="button" onclick="closeCheckoutModal()" class="text-sm text-stone-500">Tutup</button>
+      </div>
+      <div id="checkout-items" class="space-y-2 border-y border-stone-200 py-3 text-sm"></div>
+      <div>
+        <label class="block text-xs text-stone-500 mb-1">Pesanan Atas Nama</label>
+        <input id="order-name" type="text" placeholder="Contoh: Fajrul / Kak Rina" class="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm" />
+      </div>
+      <div class="grid grid-cols-2 gap-3 text-sm">
+        <div>
+          <label class="block text-xs text-stone-500 mb-1">Tipe Pesanan</label>
+          <select id="order-type" onchange="toggleTableInput()" class="w-full border border-stone-300 rounded-xl px-3 py-2">
+            <option value="dine_in">Dine-in</option>
+            <option value="pick_up">Pick-up</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs text-stone-500 mb-1">Pembayaran</label>
+          <select id="order-payment" class="w-full border border-stone-300 rounded-xl px-3 py-2">
+            <option value="qris">QRIS</option>
+            <option value="kasir">Bayar di Kasir</option>
+          </select>
+        </div>
+      </div>
+      <div id="table-wrap">
+        <label class="block text-xs text-stone-500 mb-1">Nomor Meja</label>
+        <input id="order-table" type="text" placeholder="Contoh: A4" class="w-full border border-stone-300 rounded-xl px-3 py-2 text-sm" />
+      </div>
+      <label id="redeem-wrap" class="hidden flex items-center gap-2.5 bg-bgwarm border border-stone-200 rounded-xl p-3 text-sm cursor-pointer">
+        <input id="redeem-points" type="checkbox" onchange="updateCheckoutTotal()" class="rounded text-forest" />
+        <span>Tukar 10 Poin untuk potongan Rp 5.000</span>
+      </label>
+      <div class="flex items-center justify-between pt-2">
+        <div>
+          <p class="text-xs text-stone-500">Total</p>
+          <p id="checkout-total" class="text-base font-semibold text-forest"></p>
+        </div>
+        <button type="button" onclick="submitOrder()" class="bg-forest text-white px-6 py-3 rounded-xl text-sm font-semibold">Buat Pesanan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Receipt Modal -->
+  <div id="receipt-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-5">
+    <div id="receipt-card" class="bg-white w-full max-w-sm rounded-3xl p-6 space-y-4 shadow-2xl">
+      <div class="flex items-start justify-between border-b border-dashed border-stone-300 pb-3">
+        <div>
+          <p class="text-[11px] uppercase tracking-widest text-stone-400">Struk Ruang Seduh</p>
+          <h3 id="receipt-queue" class="text-xl font-semibold text-forest"></h3>
+          <p id="receipt-meta" class="text-xs text-stone-500"></p>
+        </div>
+        <button type="button" onclick="closeReceiptModal()" class="no-print text-sm text-stone-500">Tutup</button>
+      </div>
+      <div id="receipt-items" class="space-y-1.5 text-sm"></div>
+      <div id="receipt-totals" class="border-t border-dashed border-stone-300 pt-3 space-y-1 text-sm"></div>
+      <button type="button" onclick="window.print()" class="no-print w-full bg-forest text-white py-2.5 rounded-xl text-sm font-semibold">Cetak / Simpan PDF</button>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      tab: 'home',
+      category: 'ALL',
+      search: '',
+      user: null,
+      categories: [],
+      menus: [],
+      orders: [],
+      cart: [],
+      activeMenu: null,
+      modalQty: 1,
+      authMode: 'login',
+      authError: '',
+      authLoading: false,
+    };
+
+    const rupiah = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
+
+    async function parseJsonSafe(res) {
+      const text = await res.text();
+      try { return JSON.parse(text); } catch { return { error: `Respon tidak valid (${res.status})` }; }
+    }
+
+    async function bootstrap() {
+      await fetchMe();
+      if (state.user) await Promise.all([fetchMenus(), fetchOrders()]);
+      render();
+    }
+
+    async function fetchMe() {
+      const res = await fetch('/api/auth/me');
+      const data = await parseJsonSafe(res);
+      state.user = data.user || null;
+      document.getElementById('header-poin').textContent = `${state.user ? state.user.poin : 0} Poin`;
+    }
+
+    async function fetchMenus() {
+      const res = await fetch('/api/menus');
+      if (!res.ok) return;
+      const data = await parseJsonSafe(res);
+      state.categories = data.categories || [];
+      state.menus = data.menus || [];
+    }
+
+    async function fetchOrders() {
+      const res = await fetch('/api/orders');
+      if (!res.ok) { state.orders = []; return; }
+      const data = await parseJsonSafe(res);
+      state.orders = Array.isArray(data) ? data : [];
+    }
+
+    function switchTab(tab) {
+      if (!state.user) return;
+      state.tab = tab;
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `nav-btn py-3.5 font-medium ${active ? 'text-forest border-t-2 border-forest' : 'text-stone-400'}`;
+      });
+      if (tab === 'orders') fetchOrders().then(render);
+      else render();
+    }
+
+    function renderCartBar() {
+      const bar = document.getElementById('cart-bar');
+      if (!state.user) { bar.classList.add('hidden'); return; }
+      const totalQty = state.cart.reduce((s, i) => s + i.qty, 0);
+      const totalPrice = state.cart.reduce((s, i) => s + i.qty * i.harga, 0);
+      if (totalQty === 0) { bar.classList.add('hidden'); return; }
+      bar.classList.remove('hidden');
+      document.getElementById('cart-summary-text').textContent = `${totalQty} item · ${rupiah(totalPrice)}`;
+    }
+
+    function syncShellVisibility() {
+      const loggedIn = Boolean(state.user);
+      document.getElementById('app-header').classList.toggle('hidden', !loggedIn);
+      document.getElementById('app-nav').classList.toggle('hidden', !loggedIn);
+      document.getElementById('app-content').classList.toggle('justify-center', !loggedIn);
+    }
+
+    function render() {
+      syncShellVisibility();
+      renderCartBar();
+      const el = document.getElementById('app-content');
+      if (!state.user) { el.innerHTML = renderAuthGate(); return; }
+      if (state.tab === 'home') el.innerHTML = renderHome();
+      if (state.tab === 'menu') el.innerHTML = renderMenu();
+      if (state.tab === 'orders') el.innerHTML = renderOrders();
+      if (state.tab === 'account') el.innerHTML = renderAccount();
+    }
+
+    function renderAuthGate() {
+      return `
+        <div class="space-y-6">
+          <div class="bg-forest text-white rounded-3xl p-6 space-y-2">
+            <p class="text-[11px] uppercase tracking-widest text-stone-300">Ruang Seduh</p>
+            <h1 class="text-2xl font-semibold tracking-tight">Masuk Dulu</h1>
+            <p class="text-sm text-stone-200">Akses menu, keranjang, poin loyalty, dan pesanan hanya terbuka setelah login.</p>
+          </div>
+          ${renderAuthForm()}
+        </div>
+      `;
+    }
+
+    function renderAuthForm() {
+      return `
+        <form onsubmit="submitAuth(event)" class="bg-white border border-stone-200 rounded-2xl p-5 space-y-4">
+          <div class="flex gap-2 text-sm">
+            <button type="button" onclick="state.authMode='login'; state.authError=''; render();" class="flex-1 py-2 rounded-xl font-medium ${state.authMode === 'login' ? 'bg-forest text-white' : 'bg-stone-100'}">Masuk</button>
+            <button type="button" onclick="state.authMode='register'; state.authError=''; render();" class="flex-1 py-2 rounded-xl font-medium ${state.authMode === 'register' ? 'bg-forest text-white' : 'bg-stone-100'}">Daftar</button>
+          </div>
+          ${state.authError ? `<div class="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2">${state.authError}</div>` : ''}
+          ${state.authMode === 'register' ? `<input name="nama" id="auth-name" type="text" required placeholder="Nama lengkap" class="w-full border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm" />` : ''}
+          <input name="email" id="auth-email" type="email" required placeholder="Email" class="w-full border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm" />
+          <input name="password" id="auth-password" type="password" required minlength="6" placeholder="Password (min. 6 karakter)" class="w-full border border-stone-300 rounded-xl px-3.5 py-2.5 text-sm" />
+          <button type="submit" ${state.authLoading ? 'disabled' : ''} class="w-full bg-terracotta text-white py-3 rounded-xl text-sm font-semibold disabled:opacity-60">
+            ${state.authLoading ? 'Memproses...' : (state.authMode === 'login' ? 'Masuk' : 'Buat Akun')}
+          </button>
+          <div class="text-xs text-stone-500 space-y-1 pt-1">
+            <p>Akun demo customer: <strong>budi@example.com</strong> / <strong>user123</strong></p>
+            <p>Akun demo kasir: <strong>kasir@ruangseduh.id</strong> / <strong>admin123</strong></p>
+          </div>
+        </form>
+      `;
+    }
+
+    function renderHome() {
+      const featured = state.menus.slice(0, 3);
+      return `
+        <section class="bg-forest text-white rounded-3xl p-6 space-y-3">
+          <p class="text-xs uppercase tracking-widest text-stone-300">Loyalty Program</p>
+          <h2 class="text-2xl font-semibold">Halo, ${state.user.nama}</h2>
+          <p class="text-sm text-stone-200">Setiap kelipatan Rp 10.000 menambah 1 poin. Tukar 10 poin = potongan Rp 5.000.</p>
+          <button type="button" onclick="switchTab('menu')" class="bg-white text-forest text-sm font-semibold px-4 py-2.5 rounded-xl">Pesan Sekarang</button>
+        </section>
+        <section class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-ink">Pilihan Populer</h3>
+            <button type="button" onclick="switchTab('menu')" class="text-xs text-terracotta font-medium">Lihat semua</button>
+          </div>
+          ${featured.map(m => menuCardHTML(m)).join('')}
+        </section>
+      `;
+    }
+
+    function renderMenu() {
+      const filtered = state.menus.filter((m) => {
+        const matchCat = state.category === 'ALL' || m.nama_kategori === state.category;
+        const matchQuery = m.nama_menu.toLowerCase().includes(state.search.toLowerCase());
+        return matchCat && matchQuery;
+      });
+      return `
+        <input type="text" value="${state.search}" oninput="state.search=this.value; render();" placeholder="Cari kopi, matcha, pastry..." class="w-full bg-white border border-stone-200 rounded-2xl px-4 py-3 text-sm" />
+        <div class="flex gap-2 overflow-x-auto pb-1">
+          <button type="button" onclick="state.category='ALL'; render();" class="px-3.5 py-1.5 rounded-full text-xs font-medium ${state.category === 'ALL' ? 'bg-forest text-white' : 'bg-white text-stone-600 border border-stone-200'}">Semua</button>
+          ${state.categories.map(c => `
+            <button type="button" onclick="state.category='${c.nama_kategori}'; render();" class="px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap ${state.category === c.nama_kategori ? 'bg-forest text-white' : 'bg-white text-stone-600 border border-stone-200'}">${c.nama_kategori}</button>
+          `).join('')}
+        </div>
+        <div class="space-y-3">
+          ${filtered.length ? filtered.map(m => menuCardHTML(m)).join('') : '<p class="text-sm text-stone-500">Menu tidak ditemukan.</p>'}
+        </div>
+      `;
+    }
+
+    function menuCardHTML(m) {
+      const available = Boolean(m.is_available);
+      const img = m.gambar_url
+        ? `<img src="${m.gambar_url}" alt="${m.nama_menu}" class="w-16 h-16 rounded-xl object-cover shrink-0 border border-stone-200" />`
+        : '';
+      return `
+        <div class="bg-white border border-stone-200 rounded-2xl p-4 flex items-center justify-between gap-3 ${available ? '' : 'opacity-50'}">
+          <div class="flex items-center gap-3 min-w-0">
+            ${img}
+            <div class="space-y-1 min-w-0">
+              <span class="text-[11px] uppercase tracking-wider text-stone-400">${m.nama_kategori}</span>
+              <h4 class="font-semibold text-ink truncate">${m.nama_menu}</h4>
+              <p class="text-xs text-stone-500 line-clamp-2">${m.deskripsi || ''}</p>
+              <p class="text-sm font-semibold text-forest pt-1">${rupiah(m.harga)}</p>
+            </div>
+          </div>
+          ${available
+            ? `<button type="button" onclick="openCustomizeModal(${m.id})" class="bg-terracotta text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0">Tambah</button>`
+            : `<span class="text-xs text-stone-500 shrink-0">Habis</span>`
+          }
+        </div>
+      `;
+    }
+
+    function renderOrders() {
+      if (!state.orders.length) {
+        return '<div class="bg-white border border-stone-200 rounded-2xl p-6 text-center text-sm text-stone-500">Belum ada pesanan.</div>';
+      }
+      return state.orders.map(o => `
+        <div class="bg-white border border-stone-200 rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-sm">${o.kode_antrean || `RS-${String(o.id).padStart(3, '0')}`} · ${o.nama_pemesan || o.nama_user || 'Pelanggan'}</span>
+            <span class="text-xs uppercase px-2.5 py-1 rounded-full bg-stone-100 text-forest font-medium">${o.status}</span>
+          </div>
+          <p class="text-xs text-stone-500">${o.tipe_pesanan === 'dine_in' ? `Dine-in · Meja ${o.nomor_meja || '-'}` : 'Pick-up'} · ${o.metode_bayar.toUpperCase()} · ${o.status_bayar === 'lunas' ? 'Lunas' : 'Belum Bayar'}</p>
+          <div class="text-xs text-stone-700 space-y-0.5 pt-1">
+            ${(o.items || []).map(i => `<div>${i.qty}x ${i.nama_menu}${i.catatan ? ` (${i.catatan})` : ''}</div>`).join('')}
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-stone-100 text-sm font-semibold">
+            <button type="button" onclick="openReceipt(${o.id})" class="text-xs text-terracotta underline">Lihat Struk</button>
+            <span class="text-forest">${rupiah(o.total_harga)}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openReceipt(orderId) {
+      const o = state.orders.find(x => x.id === orderId);
+      if (!o) return;
+      const atasNama = o.nama_pemesan || o.nama_user || 'Pelanggan';
+      document.getElementById('receipt-queue').textContent = `${o.kode_antrean || `RS-${String(o.id).padStart(3, '0')}`} · ${o.status.toUpperCase()}`;
+      document.getElementById('receipt-meta').textContent = `A.n. ${atasNama} · ${o.created_at} · ${o.metode_bayar.toUpperCase()} (${o.status_bayar === 'lunas' ? 'Lunas' : 'Belum Bayar'})`;
+      document.getElementById('receipt-items').innerHTML = (o.items || []).map(i => `
+        <div class="flex justify-between">
+          <span>${i.qty}x ${i.nama_menu}${i.catatan ? ` <em class="text-stone-400">(${i.catatan})</em>` : ''}</span>
+          <span>${rupiah(i.subtotal)}</span>
+        </div>
+      `).join('');
+      const sub = o.subtotal_harga || o.total_harga;
+      const disc = o.diskon_poin || 0;
+      document.getElementById('receipt-totals').innerHTML = `
+        <div class="flex justify-between text-stone-500"><span>Subtotal</span><span>${rupiah(sub)}</span></div>
+        ${disc ? `<div class="flex justify-between text-terracotta"><span>Diskon Poin</span><span>-${rupiah(disc)}</span></div>` : ''}
+        <div class="flex justify-between font-semibold text-forest text-base pt-1"><span>Total</span><span>${rupiah(o.total_harga)}</span></div>
+      `;
+      document.getElementById('receipt-modal').classList.remove('hidden');
+    }
+
+    function closeReceiptModal() {
+      document.getElementById('receipt-modal').classList.add('hidden');
+    }
+
+    function renderAccount() {
+      return `
+        <div class="bg-white border border-stone-200 rounded-2xl p-5 space-y-4">
+          <div>
+            <p class="text-xs text-stone-400 uppercase">Akun Aktif</p>
+            <h3 class="text-lg font-semibold text-ink">${state.user.nama}</h3>
+            <p class="text-sm text-stone-500">${state.user.email}</p>
+          </div>
+          <div class="bg-bgwarm rounded-xl p-4 flex items-center justify-between">
+            <span class="text-sm text-stone-600">Saldo Poin</span>
+            <span class="text-lg font-semibold text-forest">${state.user.poin} Poin</span>
+          </div>
+          ${state.user.role === 'admin' ? `<a href="/admin" class="block text-center w-full bg-forest text-white py-3 rounded-xl text-sm font-semibold">Buka Dashboard Kasir / Admin</a>` : ''}
+          <button type="button" onclick="logout()" class="w-full border border-stone-300 text-stone-700 py-2.5 rounded-xl text-sm font-medium">Keluar</button>
+        </div>
+      `;
+    }
+
+    function openCustomizeModal(menuId) {
+      const menu = state.menus.find(m => m.id === menuId);
+      if (!menu) return;
+      state.activeMenu = menu;
+      state.modalQty = 1;
+      document.getElementById('modal-menu-name').textContent = menu.nama_menu;
+      document.getElementById('modal-menu-price').textContent = rupiah(menu.harga);
+      document.getElementById('modal-qty').textContent = '1';
+      document.getElementById('modal-note').value = '';
+      document.getElementById('customize-modal').classList.remove('hidden');
+    }
+
+    function closeCustomizeModal() { document.getElementById('customize-modal').classList.add('hidden'); }
+    function changeModalQty(d) { state.modalQty = Math.max(1, state.modalQty + d); document.getElementById('modal-qty').textContent = String(state.modalQty); }
+
+    function confirmAddToCart() {
+      const note = document.getElementById('modal-note').value.trim();
+      const existing = state.cart.find(i => i.menu_id === state.activeMenu.id && i.catatan === note);
+      if (existing) existing.qty += state.modalQty;
+      else state.cart.push({ menu_id: state.activeMenu.id, nama_menu: state.activeMenu.nama_menu, harga: state.activeMenu.harga, qty: state.modalQty, catatan: note });
+      closeCustomizeModal();
+      renderCartBar();
+    }
+
+    function updateCartQty(idx, delta) {
+      const item = state.cart[idx];
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) state.cart.splice(idx, 1);
+      renderCartBar();
+      if (!state.cart.length) closeCheckoutModal();
+      else renderCheckoutItems();
+    }
+
+    function renderCheckoutItems() {
+      document.getElementById('checkout-items').innerHTML = state.cart.map((i, idx) => `
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="font-medium truncate">${i.nama_menu}</p>
+            <p class="text-xs text-stone-500">${rupiah(i.harga)}${i.catatan ? ` · ${i.catatan}` : ''}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="updateCartQty(${idx}, -1)" class="w-7 h-7 rounded-lg border border-stone-300 font-semibold">-</button>
+            <span class="text-xs font-semibold w-4 text-center">${i.qty}</span>
+            <button type="button" onclick="updateCartQty(${idx}, 1)" class="w-7 h-7 rounded-lg border border-stone-300 font-semibold">+</button>
+          </div>
+        </div>
+      `).join('');
+      updateCheckoutTotal();
+    }
+
+    function updateCheckoutTotal() {
+      const subtotal = state.cart.reduce((s, i) => s + i.qty * i.harga, 0);
+      const canRedeem = Boolean(state.user && state.user.poin >= 10);
+      const wrap = document.getElementById('redeem-wrap');
+      const cb = document.getElementById('redeem-points');
+      wrap.classList.toggle('hidden', !canRedeem);
+      if (!canRedeem) cb.checked = false;
+      const discount = cb.checked ? Math.min(5000, subtotal) : 0;
+      const total = Math.max(0, subtotal - discount);
+      document.getElementById('checkout-total').textContent = discount ? `${rupiah(total)} (hemat ${rupiah(discount)})` : rupiah(total);
+    }
+
+    function openCheckoutModal() {
+      if (!state.cart.length) return;
+      renderCheckoutItems();
+      const nameInput = document.getElementById('order-name');
+      if (!nameInput.value.trim() && state.user?.nama) nameInput.value = state.user.nama;
+      document.getElementById('checkout-modal').classList.remove('hidden');
+    }
+
+    function closeCheckoutModal() { document.getElementById('checkout-modal').classList.add('hidden'); }
+    function toggleTableInput() { document.getElementById('table-wrap').classList.toggle('hidden', document.getElementById('order-type').value !== 'dine_in'); }
+
+    async function submitOrder() {
+      const namaPemesan = (document.getElementById('order-name').value || '').trim() || state.user?.nama || 'Pelanggan';
+      const payload = {
+        nama_pemesan: namaPemesan,
+        tipe_pesanan: document.getElementById('order-type').value,
+        nomor_meja: document.getElementById('order-table').value.trim(),
+        metode_bayar: document.getElementById('order-payment').value,
+        redeem_10_poin: Boolean(document.getElementById('redeem-points')?.checked),
+        items: state.cart,
+      };
+      const res = await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = await parseJsonSafe(res);
+      if (!res.ok) return alert(data.error || `Gagal membuat pesanan (${res.status})`);
+      state.cart = [];
+      closeCheckoutModal();
+      await Promise.all([fetchMe(), fetchOrders()]);
+      switchTab('orders');
+      openReceipt(data.order_id);
+    }
+
+    async function submitAuth(e) {
+      if (e) e.preventDefault();
+      const form = e?.currentTarget instanceof HTMLFormElement ? e.currentTarget : e?.target?.closest?.('form') || document.querySelector('#app-content form');
+      const fd = form ? new FormData(form) : null;
+      const nama = String(fd?.get('nama') ?? document.getElementById('auth-name')?.value ?? '').trim();
+      const email = String(fd?.get('email') ?? document.getElementById('auth-email')?.value ?? '').trim();
+      const password = String(fd?.get('password') ?? document.getElementById('auth-password')?.value ?? '').trim();
+      if (state.authMode === 'register' && !nama) { state.authError = 'Nama wajib diisi.'; render(); return; }
+      if (!email || !password) { state.authError = 'Email dan password wajib diisi.'; render(); return; }
+      state.authError = ''; state.authLoading = true; render();
+      const endpoint = state.authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+      const body = state.authMode === 'register' ? { nama, email, password } : { email, password };
+      try {
+        const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const data = await parseJsonSafe(res);
+        if (!res.ok) { state.authError = data.error || `Autentikasi gagal (${res.status}).`; return; }
+        state.tab = 'home';
+        await Promise.all([fetchMe(), fetchMenus(), fetchOrders()]);
+      } catch { state.authError = 'Gagal terhubung ke server.'; }
+      finally { state.authLoading = false; render(); }
+    }
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      state.user = null; state.menus = []; state.orders = []; state.cart = []; state.tab = 'home';
+      render();
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>

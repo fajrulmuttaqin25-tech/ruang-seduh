@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.db
+*.sqlite3
+static/uploads/*
+!static/uploads/.gitkeep
+.env

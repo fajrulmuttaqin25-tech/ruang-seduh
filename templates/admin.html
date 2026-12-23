@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Kasir - Ruang Seduh</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-stone-100 text-stone-800 min-h-screen">
+  <!-- Toast Notifikasi Pesanan Baru -->
+  <div id="notif-toast" class="hidden fixed top-5 right-5 z-50 max-w-sm bg-emerald-950 text-white rounded-2xl px-5 py-4 shadow-2xl border border-emerald-700/60 flex items-start gap-3">
+    <div class="w-2.5 h-2.5 rounded-full bg-amber-400 mt-1.5 shrink-0 animate-pulse"></div>
+    <div class="space-y-0.5 min-w-0">
+      <p class="text-[11px] uppercase tracking-widest text-amber-300 font-semibold">Pesanan Baru Masuk</p>
+      <p id="notif-text" class="text-sm font-medium truncate"></p>
+    </div>
+    <button type="button" onclick="hideToast()" class="text-xs text-stone-300 hover:text-white ml-2">Tutup</button>
+  </div>
+
+  <div class="max-w-5xl mx-auto p-6 space-y-6">
+    <header class="flex flex-wrap items-center justify-between gap-4 bg-white border border-stone-200 rounded-2xl px-6 py-4">
+      <div>
+        <p class="text-xs uppercase tracking-wider text-stone-400">Ruang Seduh</p>
+        <h1 class="text-xl font-semibold text-emerald-950">Dashboard Kasir / Dapur</h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5 text-sm">
+        <button id="sound-btn" type="button" onclick="toggleSound()" class="px-3.5 py-2 rounded-xl border border-emerald-700 bg-emerald-50 text-emerald-900 font-medium">
+          Suara: ON
+        </button>
+        <button id="live-btn" type="button" onclick="toggleLive()" class="px-3.5 py-2 rounded-xl border border-stone-300 bg-stone-50 text-stone-700 font-medium">
+          Live: ON (6s)
+        </button>
+        <button id="kds-btn" type="button" onclick="toggleKitchenMode()" class="px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 font-medium">
+          Mode Dapur
+        </button>
+        <a href="/api/admin/orders/export.csv" class="px-4 py-2 rounded-xl border border-stone-300 text-stone-700 font-medium">Export CSV</a>
+        <a href="/" class="px-4 py-2 rounded-xl bg-emerald-950 text-white font-medium">Kembali ke Menu</a>
+      </div>
+    </header>
+
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div class="bg-white border border-stone-200 rounded-2xl p-5">
+        <p class="text-xs text-stone-400 uppercase">Omzet Hari Ini</p>
+        <p id="kpi-omzet" class="text-2xl font-semibold text-emerald-950 mt-1">Rp 0</p>
+      </div>
+      <div class="bg-white border border-stone-200 rounded-2xl p-5">
+        <p class="text-xs text-stone-400 uppercase">Pesanan Aktif</p>
+        <p id="kpi-aktif" class="text-2xl font-semibold text-amber-700 mt-1">0</p>
+      </div>
+      <div class="bg-white border border-stone-200 rounded-2xl p-5">
+        <p class="text-xs text-stone-400 uppercase">Total Order Hari Ini</p>
+        <p id="kpi-total" class="text-2xl font-semibold text-stone-800 mt-1">0</p>
+      </div>
+    </section>
+
+    <section id="menu-section" class="bg-white border border-stone-200 rounded-2xl p-6 space-y-4">
+      <h2 class="font-semibold text-lg">Kelola Menu</h2>
+      <form onsubmit="addMenu(event)" class="grid grid-cols-1 md:grid-cols-5 gap-3 text-sm">
+        <select id="menu-category" class="border border-stone-300 rounded-xl px-3 py-2.5">
+          <option value="1">Coffee</option>
+          <option value="2">Non-Coffee</option>
+          <option value="3">Snack</option>
+        </select>
+        <input id="menu-name" type="text" required placeholder="Nama menu" class="border border-stone-300 rounded-xl px-3 py-2.5" />
+        <input id="menu-price" type="number" required min="1000" placeholder="Harga (IDR)" class="border border-stone-300 rounded-xl px-3 py-2.5" />
+        <input id="menu-image" type="file" accept=".png,.jpg,.jpeg,.webp" class="border border-stone-300 rounded-xl px-3 py-2 text-xs bg-white" />
+        <button type="submit" class="bg-amber-700 text-white rounded-xl font-semibold py-2.5">Simpan Menu</button>
+      </form>
+      <div id="admin-menus" class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2"></div>
+    </section>
+
+    <section class="bg-white border border-stone-200 rounded-2xl p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <h2 class="font-semibold text-lg">Daftar Pesanan Masuk</h2>
+          <span id="last-sync" class="text-xs text-stone-400"></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-sm">
+          <input id="order-search" type="text" oninput="loadAll()" placeholder="Cari RS-001 / nama / meja..." class="border border-stone-300 rounded-xl px-3 py-2" />
+          <select id="status-filter" onchange="loadAll()" class="border border-stone-300 rounded-xl px-3 py-2">
+            <option value="all">Semua Status</option>
+            <option value="pending">Pending</option>
+            <option value="diproses">Diproses</option>
+            <option value="siap_diambil">Siap Diambil</option>
+            <option value="selesai">Selesai</option>
+            <option value="dibatalkan">Dibatalkan</option>
+          </select>
+          <button type="button" onclick="loadAll()" class="px-3.5 py-2 rounded-xl bg-stone-100 font-medium">Refresh</button>
+        </div>
+      </div>
+      <div id="admin-orders" class="space-y-3"></div>
+    </section>
+  </div>
+
+  <script>
+    const rupiah = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
+
+    let soundEnabled = true;
+    let liveEnabled = true;
+    let kitchenMode = false;
+    let lastMaxOrderId = null;
+    let highlightedIds = new Set();
+    let pollTimer = null;
+    let toastTimer = null;
+
+    function playChime() {
+      if (!soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        const notes = [659.25, 880]; // E5 -> A5
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.14);
+          gain.gain.setValueAtTime(0.001, now + i * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.14);
+          osc.stop(now + i * 0.14 + 0.38);
+        });
+      } catch {
+        // Abaikan jika browser memblokir audio sebelum interaksi pertama
+      }
+    }
+
+    function showToast(message) {
+      const el = document.getElementById('notif-toast');
+      document.getElementById('notif-text').textContent = message;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(hideToast, 7000);
+    }
+
+    function hideToast() {
+      document.getElementById('notif-toast').classList.add('hidden');
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('sound-btn');
+      btn.textContent = soundEnabled ? 'Suara: ON' : 'Suara: OFF';
+      if (soundEnabled) playChime();
+    }
+
+    function toggleLive() {
+      liveEnabled = !liveEnabled;
+      document.getElementById('live-btn').textContent = liveEnabled ? 'Live: ON (6s)' : 'Live: OFF';
+      setupPolling();
+    }
+
+    function toggleKitchenMode() {
+      kitchenMode = !kitchenMode;
+      document.getElementById('menu-section').classList.toggle('hidden', kitchenMode);
+      const filterEl = document.getElementById('status-filter');
+      if (kitchenMode) {
+        filterEl.value = 'all';
+        document.getElementById('kds-btn').textContent = 'Mode Kasir Penuh';
+      } else {
+        document.getElementById('kds-btn').textContent = 'Mode Dapur';
+      }
+      loadAll();
+    }
+
+    function setupPolling() {
+      clearInterval(pollTimer);
+      if (liveEnabled) {
+        pollTimer = setInterval(() => loadAll(true), 6000);
+      }
+    }
+
+    async function loadAll(isBackground = false) {
+      const st = document.getElementById('status-filter').value;
+      const q = (document.getElementById('order-search').value || '').trim();
+      const [sRes, mRes, oRes] = await Promise.all([
+        fetch('/api/admin/summary'),
+        kitchenMode ? Promise.resolve(null) : fetch('/api/menus'),
+        fetch(`/api/orders?status=${encodeURIComponent(st)}&q=${encodeURIComponent(q)}`),
+      ]);
+      if (!sRes.ok || !oRes.ok) return;
+
+      const summary = await sRes.json();
+      const orders = await oRes.json();
+
+      document.getElementById('kpi-omzet').textContent = rupiah(summary.omzet || 0);
+      document.getElementById('kpi-aktif').textContent = String(summary.aktif || 0);
+      document.getElementById('kpi-total').textContent = String(summary.total_order || 0);
+      document.getElementById('last-sync').textContent = `Update ${new Date().toLocaleTimeString('id-ID')}`;
+
+      if (!kitchenMode && mRes && mRes.ok) {
+        const mData = await mRes.json();
+        document.getElementById('admin-menus').innerHTML = (mData.menus || []).map(m => `
+          <div class="border border-stone-200 rounded-xl p-4 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3 min-w-0">
+                ${m.gambar_url ? `<img src="${m.gambar_url}" alt="${m.nama_menu}" class="w-12 h-12 rounded-lg object-cover shrink-0 border border-stone-200" />` : ''}
+                <div class="min-w-0">
+                  <p class="font-semibold text-sm truncate">${m.nama_menu}</p>
+                  <p class="text-xs text-stone-500">${m.nama_kategori} · ${rupiah(m.harga)}</p>
+                </div>
+              </div>
+              <button type="button" onclick="toggleMenu(${m.id})" class="text-xs px-3 py-1.5 rounded-lg font-medium shrink-0 ${m.is_available ? 'bg-emerald-100 text-emerald-900' : 'bg-stone-200 text-stone-600'}">
+                ${m.is_available ? 'Tersedia' : 'Habis'}
+              </button>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" onclick="editPrice(${m.id}, ${m.harga})" class="text-xs px-2.5 py-1 rounded-lg border border-stone-300">Edit Harga</button>
+              <button type="button" onclick="deleteMenu(${m.id})" class="text-xs px-2.5 py-1 rounded-lg border border-red-200 text-red-700">Hapus</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      const list = Array.isArray(orders) ? orders : [];
+      const maxId = list.reduce((acc, o) => Math.max(acc, Number(o.id || 0)), 0);
+
+      if (lastMaxOrderId !== null && maxId > lastMaxOrderId) {
+        const incoming = list.filter(o => Number(o.id || 0) > lastMaxOrderId);
+        incoming.forEach(o => highlightedIds.add(o.id));
+        const newest = incoming[0];
+        const label = `${newest.kode_antrean || `RS-${String(newest.id).padStart(3, '0')}`} · A.n. ${newest.nama_pemesan || newest.nama_user || 'Pelanggan'} (${incoming.length} baru)`;
+        document.title = `(${incoming.length}) Pesanan Baru - Ruang Seduh`;
+        showToast(label);
+        playChime();
+      } else if (!isBackground) {
+        document.title = 'Dashboard Kasir - Ruang Seduh';
+      }
+      if (maxId > 0) lastMaxOrderId = maxId;
+
+      const displayed = kitchenMode
+        ? list.filter(o => ['pending', 'diproses', 'siap_diambil'].includes(o.status))
+        : list;
+
+      document.getElementById('admin-orders').innerHTML = displayed.length ? displayed.map(o => {
+        const isNew = highlightedIds.has(o.id);
+        return `
+          <div class="border rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 transition ${isNew ? 'border-amber-500 bg-amber-50/70' : 'border-stone-200 bg-white'}">
+            <div class="space-y-1">
+              <p class="font-semibold text-sm">
+                ${isNew ? '<span class="inline-block text-[10px] uppercase bg-amber-600 text-white px-2 py-0.5 rounded-full mr-1.5">Baru</span>' : ''}
+                ${o.kode_antrean || `RS-${String(o.id).padStart(3, '0')}`} · A.n. ${o.nama_pemesan || o.nama_user || 'Guest'} · ${rupiah(o.total_harga)}
+              </p>
+              <p class="text-xs text-stone-500">${o.tipe_pesanan} ${o.nomor_meja ? `(Meja ${o.nomor_meja})` : ''} · ${o.metode_bayar.toUpperCase()} · ${o.created_at}</p>
+              <p class="text-xs text-stone-700">${(o.items || []).map(i => `${i.qty}x ${i.nama_menu}${i.catatan ? ` (${i.catatan})` : ''}`).join(', ')}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="updatePayment(${o.id}, this.value)" class="border border-stone-300 rounded-xl px-3 py-2 text-sm bg-white">
+                <option value="belum_bayar" ${o.status_bayar === 'belum_bayar' ? 'selected' : ''}>Belum Bayar</option>
+                <option value="lunas" ${o.status_bayar === 'lunas' ? 'selected' : ''}>Lunas</option>
+              </select>
+              <select onchange="updateStatus(${o.id}, this.value)" class="border border-stone-300 rounded-xl px-3 py-2 text-sm bg-white">
+                ${['pending','diproses','siap_diambil','selesai','dibatalkan'].map(stOpt => `<option value="${stOpt}" ${o.status === stOpt ? 'selected' : ''}>${stOpt}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+        `;
+      }).join('') : '<p class="text-sm text-stone-500">Tidak ada pesanan pada filter ini.</p>';
+    }
+
+    async function addMenu(e) {
+      e.preventDefault();
+      const fd = new FormData();
+      fd.append('category_id', document.getElementById('menu-category').value);
+      fd.append('nama_menu', document.getElementById('menu-name').value.trim());
+      fd.append('harga', document.getElementById('menu-price').value);
+      const file = document.getElementById('menu-image').files[0];
+      if (file) fd.append('gambar', file);
+
+      const res = await fetch('/api/admin/menus', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || 'Gagal menambah menu');
+      document.getElementById('menu-name').value = '';
+      document.getElementById('menu-price').value = '';
+      document.getElementById('menu-image').value = '';
+      loadAll();
+    }
+
+    async function editPrice(id, currentHarga) {
+      const nextVal = prompt('Harga baru (IDR):', String(currentHarga));
+      if (!nextVal) return;
+      const harga = Number(nextVal);
+      if (!harga || harga <= 0) return alert('Harga tidak valid');
+      await fetch(`/api/admin/menus/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ harga }) });
+      loadAll();
+    }
+
+    async function deleteMenu(id) {
+      if (!confirm('Hapus menu ini?')) return;
+      const res = await fetch(`/api/admin/menus/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (data.message) alert(data.message);
+      loadAll();
+    }
+
+    async function toggleMenu(id) {
+      await fetch(`/api/admin/menus/${id}/toggle`, { method: 'PATCH' });
+      loadAll();
+    }
+
+    async function updatePayment(id, status_bayar) {
+      await fetch(`/api/orders/${id}/payment`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status_bayar }) });
+      loadAll();
+    }
+
+    async function updateStatus(id, status) {
+      highlightedIds.delete(id);
+      await fetch(`/api/orders/${id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      loadAll();
+    }
+
+    loadAll();
+    setupPolling();
+  </script>
+</body>
+</html>
