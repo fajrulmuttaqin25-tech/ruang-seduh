@@ -647,6 +647,15 @@ def update_payment_status(order_id):
         return jsonify({"error": "Pesanan tidak ditemukan."}), 404
     return jsonify({"status_bayar": sb})
 
+_db_initialized = False
+
+
+def ensure_db_initialized():
+    global _db_initialized
+    if _db_initialized:
+        return
+    init_db()
+    _db_initialized = True
 
 if __name__ == "__main__":
     init_db()
