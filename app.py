@@ -649,7 +649,6 @@ def update_payment_status(order_id):
 
 _db_initialized = False
 
-
 def ensure_db_initialized():
     global _db_initialized
     if _db_initialized:
@@ -657,7 +656,10 @@ def ensure_db_initialized():
     init_db()
     _db_initialized = True
 
+
+ensure_db_initialized()
+
 if __name__ == "__main__":
-    init_db()
+    ensure_db_initialized()
     port = int(os.environ.get("PORT", 5050))
     app.run(host="0.0.0.0", port=port, debug=os.environ.get("FLASK_DEBUG", "1") == "1")
